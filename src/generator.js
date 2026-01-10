@@ -300,24 +300,55 @@ export default {
     // Polyfills in src/client
     
     // Generate Global Shims for CDN packages
-    let shimCode = '';
+    let shimImports = '';
+    let shimAssignments = '';
+
     if (analyzer.globalShims.size > 0) {
-        shimCode += '// Global Shims for CDN libraries\n';
-        if (analyzer.globalShims.has('react')) shimCode += "import React from 'react'; window.React = React;\n";
-        if (analyzer.globalShims.has('react-dom')) shimCode += "import ReactDOM from 'react-dom'; window.ReactDOM = ReactDOM;\n";
-        if (analyzer.globalShims.has('three')) shimCode += "import * as THREE from 'three'; window.THREE = THREE;\n";
-        if (analyzer.globalShims.has('jquery')) shimCode += "import $ from 'jquery'; window.$ = window.jQuery = $;\n";
-        if (analyzer.globalShims.has('pixi.js')) shimCode += "import * as PIXI from 'pixi.js'; window.PIXI = PIXI;\n";
-        if (analyzer.globalShims.has('p5')) shimCode += "import p5 from 'p5'; window.p5 = p5;\n";
-        shimCode += '\n';
+        shimAssignments += '// Global Shims for CDN libraries\n';
+        if (analyzer.globalShims.has('react')) {
+            shimImports += "import React from 'react';\n";
+            shimAssignments += "window.React = React;\n";
+        }
+        if (analyzer.globalShims.has('react-dom')) {
+            shimImports += "import ReactDOM from 'react-dom';\n";
+            shimAssignments += "window.ReactDOM = ReactDOM;\n";
+        }
+        if (analyzer.globalShims.has('three')) {
+            shimImports += "import * as THREE from 'three';\n";
+            shimAssignments += "window.THREE = THREE;\n";
+        }
+        if (analyzer.globalShims.has('jquery')) {
+            shimImports += "import $ from 'jquery';\n";
+            shimAssignments += "window.$ = window.jQuery = $;\n";
+        }
+        if (analyzer.globalShims.has('pixi.js')) {
+            shimImports += "import * as PIXI from 'pixi.js';\n";
+            shimAssignments += "window.PIXI = PIXI;\n";
+        }
+        if (analyzer.globalShims.has('p5')) {
+            shimImports += "import p5 from 'p5';\n";
+            shimAssignments += "window.p5 = p5;\n";
+        }
     }
 
-    // Prepare Polyfill Imports (Static) - hoisting import to top to avoid dynamic import issues
-    let polyfillImports = "import { connectRealtime } from '@devvit/web/client';\nwindow.connectRealtime = connectRealtime;\n";
+    // Prepare Polyfill Imports (Static)
+    // We hoist connectRealtime import too
+    const polyfillHeader = [
+        "import { connectRealtime } from '@devvit/web/client';",
+        shimImports
+    ].join('\n');
     
-    // Combine
-    const combinedPolyfills = [polyfillImports, shimCode, simpleLoggerJs, webAudioPolyfill, websimSocketPolyfill, websimStubsJs, avatarInjector].join('\n\n');
-    clientFolder.file("websim_polyfills.js", combinedPolyfills);
+    const polyfillBody = [
+        "window.connectRealtime = connectRealtime;",
+        shimAssignments,
+        simpleLoggerJs,
+        webAudioPolyfill,
+        websimSocketPolyfill,
+        websimStubsJs,
+        avatarInjector
+    ].join('\n\n');
+
+    clientFolder.file("websim_polyfills.js", polyfillHeader + '\n\n' + polyfillBody);
     clientFolder.file("websim_package.js", websimPackageJs);
     clientFolder.file("jsx-dev-proxy.js", jsxDevProxy);
     clientFolder.file("protobuf-inquire-stub.js", protobufInquireStub);
